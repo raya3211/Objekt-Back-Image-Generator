@@ -3,7 +3,7 @@ import { Command } from 'commander';
 import path from 'path';
 import fs from 'fs';
 import { generateBackImage, saveBackImage, detectGroup, type OutputFormat } from './index';
-import { getCollectionSeries, getSeriesList, getMissingStats } from './collections';
+import { getCollectionSeries, getSeriesList, getCollectionStats } from './collections';
 
 const program = new Command();
 
@@ -24,6 +24,7 @@ program
   .option('-o, --out <path>', 'Output file path (e.g. ./output.webp)', './objekt-back.webp')
   .option('-f, --format <format>', 'Format (webp, png, jpeg)', 'webp')
   .option('-q, --quality <quality>', 'Compression quality (1-100)', '88')
+  .option('--collab <brand>', 'Collab brand shown as "tripleS × BRAND" (e.g. everline)')
   .option('--bg <hex>', 'Custom background hex color (optional)')
   .option('--text <hex>', 'Custom text hex color (optional)')
   .action(async (opts) => {
@@ -39,6 +40,7 @@ program
           season: opts.season,
           className: opts.class,
           collectionNo: opts.number,
+          collab: opts.collab,
           backgroundColor: opts.bg,
           textColor: opts.text,
         },
@@ -111,6 +113,7 @@ program
             season,
             className,
             collectionNo: number,
+            collab: card.collab,
             backgroundColor: card.backgroundColor,
             textColor: card.textColor,
           },
@@ -140,12 +143,10 @@ program
   .option('--missing', 'Show only series with missing back images', true)
   .action(async (opts) => {
     console.log(`\n🔍 Scanning real collections for [${opts.group}] via objekt.top API...`);
-    const stats = await getMissingStats(opts.group);
+    const stats = await getCollectionStats(opts.group);
     console.log(`\n📊 Status Summary for ${opts.group}:`);
     console.log(`   - Total Cards: ${stats.totalCards.toLocaleString()}`);
-    console.log(`   - Missing Back Images: ${stats.missingCards.toLocaleString()} cards`);
-    console.log(`   - Total Collection Series: ${stats.totalSeries}`);
-    console.log(`   - Series with Missing Cards: ${stats.missingSeries}\n`);
+    console.log(`   - Total Collection Series: ${stats.totalSeries}\n`);
 
     const series = await getSeriesList({
       group: opts.group,

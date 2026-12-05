@@ -571,6 +571,7 @@ export async function handleRequest(req: Request): Promise<Response> {
       const quality = Number(url.searchParams.get('quality') || '88');
       const backgroundColor = url.searchParams.get('bg') || undefined;
       const textColor = url.searchParams.get('text') || undefined;
+      const collab = url.searchParams.get('collab') || undefined;
 
       try {
         const generateBackImage = await getGenerateBackImage();
@@ -583,6 +584,7 @@ export async function handleRequest(req: Request): Promise<Response> {
             collectionNo,
             backgroundColor,
             textColor,
+            collab,
           },
           { format, quality }
         );

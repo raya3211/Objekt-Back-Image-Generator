@@ -83,3 +83,24 @@ test('generates tripleS unit back image with two signatures', async () => {
   expect(result.format).toBe('png');
   expect(result.buffer.byteLength).toBeGreaterThan(10000);
 });
+
+test('generates tripleS x EVERLINE collab back image', async () => {
+  const { resolveCollab } = await import('../src/constants');
+  expect(resolveCollab('everline')?.id).toBe('everline');
+  expect(resolveCollab('x Everline')?.id).toBe('everline');
+  expect(resolveCollab('nope')).toBeNull();
+
+  const plain = await generateBackImage({
+    member: 'SoHyun', season: 'Divine02', className: 'Double',
+    backgroundColor: '#DF2E38', textColor: '#FFFFFF',
+  }, { format: 'png' });
+  const collab = await generateBackImage({
+    member: 'SoHyun', season: 'Divine02', className: 'Double', collab: 'everline',
+    backgroundColor: '#DF2E38', textColor: '#FFFFFF',
+  }, { format: 'png' });
+
+  expect(collab.width).toBe(CARD_WIDTH);
+  expect(collab.height).toBe(CARD_HEIGHT);
+  expect(collab.buffer.byteLength).toBeGreaterThan(10000);
+  expect(collab.buffer.equals(plain.buffer)).toBe(false);
+});

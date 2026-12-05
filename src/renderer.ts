@@ -10,6 +10,7 @@ import {
   MEMBER_SIGNS,
   SEASON_OUTLINE_STARTS,
   UNIT_LAYOUT,
+  resolveCollab,
   parseUnitMembers,
   formatUnitName,
 } from './constants';
@@ -50,6 +51,8 @@ export interface RenderCardOptions {
   showSignature?: boolean;
   showTopLogo?: boolean;
   showRibbon?: boolean;
+  /** Collab brand, e.g. 'everline' -> top shows "tripleS × EVERLINE" and the bottom uses the collab layout */
+  collab?: string;
   assetsDir?: string;
 }
 
@@ -273,6 +276,31 @@ function drawUnitBox(ctx: SKRSContext2D, color: string) {
   ctx.fillRect(whiteBox.x, whiteBox.y, whiteBox.width, whiteBox.height);
 }
 
+/** Collab class: vertical white box on the right side of the sign area. */
+function drawCollabBox(ctx: SKRSContext2D, box: { x: number; y: number; width: number; height: number }) {
+  ctx.fillStyle = '#FFFFFF';
+  ctx.fillRect(box.x, box.y, box.width, box.height);
+}
+
+/** Collab class: footer line (copyright) in CardMedium, fitted to the configured width. */
+function drawCollabFooter(
+  ctx: SKRSContext2D,
+  footer: { text: string; x: number; y: number; width: number; size: number },
+  color: string
+) {
+  ctx.save();
+  ctx.fillStyle = color;
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'top';
+  ctx.font = `500 ${footer.size}px CardMedium, sans-serif`;
+  const measured = ctx.measureText(footer.text).width;
+  if (measured > 0) {
+    ctx.font = `500 ${(footer.size * footer.width) / measured}px CardMedium, sans-serif`;
+  }
+  ctx.fillText(footer.text, footer.x, footer.y);
+  ctx.restore();
+}
+
 function sidebar(
   ctx: SKRSContext2D,
   card: { member: string; group: string; collectionNo?: string; fg: string; sideLogo?: any }
@@ -326,6 +354,9 @@ export async function renderCardToCanvas(options: RenderCardOptions): Promise<Ca
   const unit = normalizedClass === 'unit' ? parseUnitMembers(options.member) : null;
   const displayMember = unit ? formatUnitName(unit) : options.member;
 
+  // Collab mode (e.g. tripleS × EVERLINE)
+  const collab = resolveCollab(options.collab);
+
   const colors = await resolveColors({
     group,
     season,
@@ -357,7 +388,10 @@ export async function renderCardToCanvas(options: RenderCardOptions): Promise<Ca
     texturePath = path.join(assets, 'textures', groupConfig.id, 'unit/back.png');
   }
 
-  const [topLogo, sideLogo, signature, backTexture, unitSigns] = await Promise.all([
+  const collabCrossPath = collab ? path.join(assets, collab.cross.file) : null;
+  const collabWordmarkPath = collab ? path.join(assets, collab.wordmark.file) : null;
+
+  const [topLogo, sideLogo, signature, backTexture, unitSigns, collabCross, collabWordmark] = await Promise.all([
     fs.existsSync(topLogoPath) && options.showTopLogo !== false ? loadImage(topLogoPath).catch(() => null) : null,
     sideLogoPath && fs.existsSync(sideLogoPath) ? loadImage(sideLogoPath).catch(() => null) : null,
     signPath && fs.existsSync(signPath) && options.showSignature !== false ? loadImage(signPath).catch(() => null) : null,
@@ -367,6 +401,8 @@ export async function renderCardToCanvas(options: RenderCardOptions): Promise<Ca
         p && fs.existsSync(p) && options.showSignature !== false ? loadImage(p).catch(() => null) : null
       )
     ),
+    collabCrossPath && fs.existsSync(collabCrossPath) ? loadImage(collabCrossPath).catch(() => null) : null,
+    collabWordmarkPath && fs.existsSync(collabWordmarkPath) ? loadImage(collabWordmarkPath).catch(() => null) : null,
   ]);
 
   const canvas = createCanvas(CARD_WIDTH, CARD_HEIGHT);
@@ -395,13 +431,34 @@ export async function renderCardToCanvas(options: RenderCardOptions): Promise<Ca
     if (bounds) {
       const targetH = bounds.height;
       const targetW = bounds.width || (topLogo.width * (targetH / topLogo.height));
-      ctx.drawImage(t, bounds.x, bounds.y, targetW, targetH);
+      const off = collab?.groupLogoOffset || { dx: 0, dy: 0 };
+      ctx.drawImage(t, bounds.x + off.dx, bounds.y + off.dy, targetW, targetH);
     } else {
       const s = Math.min(1, 550 / topLogo.width, 140 / topLogo.height);
       imageFit(ctx, t, 57, 151, Math.min(550, topLogo.width) * s, Math.min(140, topLogo.height) * s);
     }
   } else {
     text(ctx, groupConfig.name, 57, 178, 64, 720, 'CardBold');
+  }
+
+  // 3b. Collab: "×" and brand wordmark next to the group logo
+  if (collab && options.showTopLogo !== false) {
+    ctx.save();
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+    if (collabCross) {
+      const c = collab.cross;
+      ctx.drawImage(tint(collabCross, colors.textColor), c.x, c.y, c.width, c.height);
+    }
+    if (collabWordmark) {
+      const w = collab.wordmark;
+      ctx.drawImage(tint(collabWordmark, colors.textColor), w.x, w.y, w.width, w.height);
+    } else {
+      // Fallback when the wordmark file is missing
+      ctx.fillStyle = colors.textColor;
+      text(ctx, collab.name, collab.wordmark.x, collab.wordmark.y - 4, 40, collab.wordmark.width, 'CardBold');
+    }
+    ctx.restore();
   }
 
   // 4. Rows (NAME, CLASS, SEASON)
@@ -418,10 +475,11 @@ export async function renderCardToCanvas(options: RenderCardOptions): Promise<Ca
     ctx.fillStyle = colors.textColor;
     ctx.fillRect(57, y as number, 771, 3);
     text(ctx, label, 57, (y as number) + 16, 40, 700, 'CardBold');
+    const off = collab?.rowValueOffsets[String(label).toLowerCase() as 'name' | 'class' | 'season'] || { dx: 0, dy: 0 };
     if (label === 'SEASON') {
-      drawSeason(ctx, val, outlineStart, 50, (y as number) + 79, 782);
+      drawSeason(ctx, val, outlineStart, 50 + off.dx, (y as number) + 79 + off.dy, 782);
     } else {
-      text(ctx, val, 50, (y as number) + 79, 126, 782);
+      text(ctx, val, 50 + off.dx, (y as number) + 79 + off.dy, 126, 782);
     }
   }
 
@@ -433,6 +491,12 @@ export async function renderCardToCanvas(options: RenderCardOptions): Promise<Ca
   // Unit class: divider + white box on the right side of the sign area
   if (unit && UNIT_LAYOUT.whiteBox.enabled) {
     drawUnitBox(ctx, colors.textColor);
+  }
+
+  // Collab: white box on the right side of the sign area + footer line
+  if (collab && !unit) {
+    if (collab.whiteBox.enabled) drawCollabBox(ctx, collab.whiteBox);
+    if (collab.footer) drawCollabFooter(ctx, collab.footer, colors.textColor);
   }
 
   // 5. Signature

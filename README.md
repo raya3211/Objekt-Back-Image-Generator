@@ -98,6 +98,27 @@ Sign area numbers (scale, left/right anchor, divider and white box) can be tuned
 
 ---
 
+## Collab Mode (tripleS × brand)
+
+Some objekts are made together with another brand and show `tripleS × BRAND` at the top.
+Currently supported: **EVERLINE** (clef logo, `×`, EVERLINE wordmark, white box on the right of the sign area, and the
+`℗&© MODHAUS. All Rights Reserved.` footer).
+
+```bash
+bun run src/cli.ts generate -m SoHyun -s Divine02 -c Double --collab everline --bg "#DF2E38" --text "#FFFFFF" -o ./sohyun-everline.png -f png
+```
+
+```http
+GET http://localhost:3001/api/generate?group=tripleS&member=SoHyun&season=Divine02&class=Double&collab=everline&bg=%23DF2E38&text=%23FFFFFF&format=png
+```
+
+In code: `generateBackImage({ member: 'SoHyun', season: 'Divine02', className: 'Double', collab: 'everline' })`.
+All collab numbers (logo positions, white box, footer, text nudges) live in `COLLABS` inside `src/constants.ts`;
+brand logo images live in `assets/logos/collab/<brand>/` (white PNG with transparent background, tinted to the card text color).
+To add a new brand, copy the `everline` entry in `COLLABS` and add its images.
+
+---
+
 ## Local Web App
 
 Start the built-in server:

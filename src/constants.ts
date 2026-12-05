@@ -163,6 +163,52 @@ export const UNIT_LAYOUT = {
   whiteBox: { x: 515, y: 1021, width: 313, height: 310, enabled: true }, // set enabled:false to hide
 };
 
+/**
+ * Collab mode: a card made together with another brand, shown as "tripleS × BRAND" at the top.
+ * All numbers are canvas pixels on the 1083 x 1673 card. Edit them here to fine-tune a collab.
+ * Logo images (white, transparent) live in assets/logos/collab/<id>/ and are tinted to the card text color.
+ */
+export interface CollabConfig {
+  id: string;
+  name: string;
+  /** x symbol between the group logo and the brand wordmark */
+  cross: { file: string; x: number; y: number; width: number; height: number };
+  /** brand wordmark (TOP-LEFT corner + size) */
+  wordmark: { file: string; x: number; y: number; width: number; height: number };
+  /** nudge (px) of the group logo (tripleS clef) so the logo row matches the real collab card */
+  groupLogoOffset: { dx: number; dy: number };
+  /** nudge (px) of the big NAME / CLASS / SEASON values so they match the real collab card */
+  rowValueOffsets: { name: { dx: number; dy: number }; class: { dx: number; dy: number }; season: { dx: number; dy: number } };
+  /** line drawn at the bottom of the card, e.g. the copyright notice */
+  footer: { text: string; x: number; y: number; width: number; size: number } | null;
+  /** white box on the right side of the sign area (same style as the unit class) */
+  whiteBox: { x: number; y: number; width: number; height: number; enabled: boolean };
+}
+
+export const COLLABS: Record<string, CollabConfig> = {
+  everline: {
+    id: 'everline',
+    name: 'EVERLINE',
+    cross: { file: 'logos/collab/everline/x.png', x: 185.7, y: 189, width: 41.3, height: 40.7 },
+    wordmark: { file: 'logos/collab/everline/wordmark.png', x: 252.6, y: 195.7, width: 229.2, height: 27.9 },
+    groupLogoOffset: { dx: 2, dy: 1.5 },
+    rowValueOffsets: {
+      name: { dx: 3, dy: 11.5 },
+      class: { dx: 0, dy: 4.5 },
+      season: { dx: -1, dy: 7 },
+    },
+    footer: { text: '\u2117&\u00A9 MODHAUS. All Rights Reserved.', x: 57, y: 1491, width: 593, size: 44 },
+    whiteBox: { x: 512, y: 1018, width: 315, height: 316, enabled: true },
+  },
+};
+
+/** Accepts 'everline', 'Everline', 'EVERLINE', 'x everline', '× Everline'. Returns the config or null. */
+export function resolveCollab(raw?: string | null): CollabConfig | null {
+  if (!raw) return null;
+  const key = raw.toLowerCase().replace(/^[\s×x]+(?=[a-z])/i, '').replace(/[^a-z0-9]/g, '');
+  return COLLABS[key] || COLLABS[raw.toLowerCase().replace(/[^a-z0-9]/g, '')] || null;
+}
+
 export interface UnitMember {
   name: string; // canonical member name, e.g. 'YooYeon'
   number?: number; // tripleS S-number, e.g. 5
