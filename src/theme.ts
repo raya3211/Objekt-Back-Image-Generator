@@ -177,6 +177,8 @@ export async function resolveColors(options: {
     if (!text) text = preset.textColor;
   }
 
-  text = resolveAuthenticTextColor(bg, text);
-  return { background: bg, textColor: text };
+  if (!options.textColor?.trim()) {
+    text = resolveAuthenticTextColor(bg, text);
+  }
+  return { background: bg, textColor: text || '#000000' };
 }

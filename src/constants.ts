@@ -202,6 +202,22 @@ export const COLLABS: Record<string, CollabConfig> = {
   },
 };
 
+/**
+ * Default tripleS back (matches the real card): white box beside the signature + copyright footer.
+ * Canvas pixels on the 1083 x 1673 card. Not used for Special / Premier (they have their own texture).
+ */
+export const STANDARD_LAYOUT = {
+  whiteBox: { x: 513, y: 1019, width: 314, height: 314, enabled: true },
+  footer: { text: '\u2117&\u00A9 MODHAUS. All Rights Reserved.', x: 57, y: 1491, width: 591, size: 44 },
+  rowValueOffsets: {
+    name: { dx: 3, dy: 11.5 },
+    class: { dx: 0, dy: 4.5 },
+    season: { dx: -1, dy: 7 },
+  },
+  labelWidths: { NAME: 116, CLASS: 133, SEASON: 166 },
+  lineHeight: 2,
+};
+
 /** Accepts 'everline', 'Everline', 'EVERLINE', 'x everline', '× Everline'. Returns the config or null. */
 export function resolveCollab(raw?: string | null): CollabConfig | null {
   if (!raw) return null;

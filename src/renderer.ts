@@ -10,6 +10,7 @@ import {
   MEMBER_SIGNS,
   SEASON_OUTLINE_STARTS,
   UNIT_LAYOUT,
+  STANDARD_LAYOUT,
   resolveCollab,
   parseUnitMembers,
   formatUnitName,
@@ -101,6 +102,39 @@ function text(
   }
   ctx.fillText(v, x, y, max);
   ctx.restore();
+}
+
+/**
+ * Regular-weight look: the card font only ships in Medium, so draw it on a
+ * separate layer and shave a little off every edge. width = target text width.
+ */
+function thinText(
+  ctx: SKRSContext2D,
+  value: string,
+  x: number,
+  y: number,
+  size: number,
+  width: number,
+  color: string,
+  shave = 1.3
+) {
+  const layer = createCanvas(Math.ceil(width) + 20, Math.ceil(size * 1.6));
+  const l = layer.getContext('2d');
+  l.font = `500 ${size}px CardMedium, sans-serif`;
+  l.textBaseline = 'top';
+  // Too wide at this size -> shrink the font instead of squeezing the letters
+  const natural = l.measureText(value).width;
+  if (natural > width) l.font = `500 ${(size * width) / natural}px CardMedium, sans-serif`;
+  const spacing = (width - l.measureText(value).width) / Math.max(1, value.length - 1);
+  l.letterSpacing = `${spacing}px`;
+  l.fillStyle = color;
+  l.fillText(value, 4, 4);
+  l.globalCompositeOperation = 'destination-out';
+  l.lineWidth = shave;
+  l.lineJoin = 'round';
+  l.strokeStyle = '#000000';
+  l.strokeText(value, 4, 4);
+  ctx.drawImage(layer, x - 4, y - 4);
 }
 
 function drawSeason(
@@ -357,6 +391,13 @@ export async function renderCardToCanvas(options: RenderCardOptions): Promise<Ca
   // Collab mode (e.g. tripleS × EVERLINE)
   const collab = resolveCollab(options.collab);
 
+  // Default tripleS layout (white box + footer). Collab has its own config.
+  const standard =
+    group === 'tripleS' && !collab && normalizedClass !== 'special' && normalizedClass !== 'premier'
+      ? STANDARD_LAYOUT
+      : null;
+  const lineHeight = standard?.lineHeight ?? 3;
+
   const colors = await resolveColors({
     group,
     season,
@@ -473,9 +514,15 @@ export async function renderCardToCanvas(options: RenderCardOptions): Promise<Ca
 
   for (const [label, val, y] of rows) {
     ctx.fillStyle = colors.textColor;
-    ctx.fillRect(57, y as number, 771, 3);
-    text(ctx, label, 57, (y as number) + 16, 40, 700, 'CardBold');
-    const off = collab?.rowValueOffsets[String(label).toLowerCase() as 'name' | 'class' | 'season'] || { dx: 0, dy: 0 };
+    ctx.fillRect(57, y as number, 771, lineHeight);
+    if (standard) {
+      const width = standard.labelWidths[label as 'NAME' | 'CLASS' | 'SEASON'];
+      thinText(ctx, label as string, 57, (y as number) + 16, 40, width, colors.textColor);
+    } else {
+      text(ctx, label, 57, (y as number) + 16, 40, 700, 'CardBold');
+    }
+    const offsets = (collab || standard)?.rowValueOffsets;
+    const off = offsets?.[String(label).toLowerCase() as 'name' | 'class' | 'season'] || { dx: 0, dy: 0 };
     if (label === 'SEASON') {
       drawSeason(ctx, val, outlineStart, 50 + off.dx, (y as number) + 79 + off.dy, 782);
     } else {
@@ -485,8 +532,8 @@ export async function renderCardToCanvas(options: RenderCardOptions): Promise<Ca
 
   // Horizontal separators
   ctx.fillStyle = colors.textColor;
-  ctx.fillRect(57, 1018, 771, 3);
-  ctx.fillRect(57, 1331, 771, 3);
+  ctx.fillRect(57, 1018, 771, lineHeight);
+  ctx.fillRect(57, 1331, 771, lineHeight);
 
   // Unit class: divider + white box on the right side of the sign area
   if (unit && UNIT_LAYOUT.whiteBox.enabled) {
@@ -497,6 +544,13 @@ export async function renderCardToCanvas(options: RenderCardOptions): Promise<Ca
   if (collab && !unit) {
     if (collab.whiteBox.enabled) drawCollabBox(ctx, collab.whiteBox);
     if (collab.footer) drawCollabFooter(ctx, collab.footer, colors.textColor);
+  }
+
+  // Default tripleS: white box (unit class already has its own) + footer line
+  if (standard) {
+    if (!unit && standard.whiteBox.enabled) drawCollabBox(ctx, standard.whiteBox);
+    const { footer } = standard;
+    thinText(ctx, footer.text, footer.x, footer.y, footer.size, footer.width, colors.textColor, 0.8);
   }
 
   // 5. Signature
